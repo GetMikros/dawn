@@ -161,7 +161,8 @@ if (DAWN_ENABLE_VULKAN)
         Vulkan::Headers)
 endif ()
 
-if (DAWN_ENABLE_VULKAN AND UNIX AND NOT ANDROID AND NOT APPLE)
+if (DAWN_ENABLE_VULKAN AND UNIX AND NOT ANDROID AND NOT APPLE AND
+    NOT CMAKE_SYSTEM_NAME STREQUAL "Mikros")
     list(APPEND private_headers
         "DRMUtils.h"
     )

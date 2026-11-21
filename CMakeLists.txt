@@ -110,6 +110,10 @@ elseif(APPLE)
 elseif(ANDROID)
   set(ENABLE_VULKAN ON)
   set(ENABLE_OPENGLES ON)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Mikros")
+  # Mikros has Vulkan and Wayland only: no OpenGL, no X11, no DRM devices.
+  set(ENABLE_VULKAN ON)
+  set(USE_WAYLAND ON)
 elseif(UNIX)
   set(ENABLE_OPENGLES ON)
   set(ENABLE_DESKTOP_GL ON)
@@ -121,7 +125,8 @@ endif()
 # Not enabled for UWP because it only supports CoreWindow for windowing.
 # Not enabled for Emscripten because samples use Emscripten APIs, not GLFW.
 set(DAWN_SUPPORTS_GLFW_FOR_WINDOWING OFF)
-if ((WIN32 AND NOT WINDOWS_STORE) OR (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN))
+if ((WIN32 AND NOT WINDOWS_STORE) OR
+    (UNIX AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT CMAKE_SYSTEM_NAME STREQUAL "Mikros"))
     set(DAWN_SUPPORTS_GLFW_FOR_WINDOWING ON)
 endif()
 
