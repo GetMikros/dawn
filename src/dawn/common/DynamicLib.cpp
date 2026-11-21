@@ -37,7 +37,7 @@
 #if DAWN_PLATFORM_IS(WINUWP)
 #include "src/dawn/common/WindowsUtils.h"
 #endif
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 #include <dlfcn.h>
 #else
 #error "Unsupported platform for DynamicLib"
@@ -100,7 +100,7 @@ bool DynamicLib::Open(const std::string& filename, std::string* error) {
         *error =
             "DynamicLib.Open: " + filename + " Windows Error: " + std::to_string(GetLastError());
     }
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
     mHandle = dlopen(filename.c_str(), RTLD_NOW);
 
     if (mHandle == nullptr && error != nullptr) {
@@ -124,7 +124,7 @@ bool DynamicLib::OpenLoaded(const std::string& filename, std::string* error) {
         *error = "DynamicLib.OpenLoaded: " + filename +
                  " Windows Error: " + std::to_string(GetLastError());
     }
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
     mHandle = dlopen(filename.c_str(), RTLD_NOW | RTLD_NOLOAD);
 
     if (mHandle == nullptr && error != nullptr) {
@@ -165,7 +165,7 @@ void DynamicLib::Close() {
         // In ASAN builds, we have to leak the DLL instead in case it gets loaded again later.
         FreeLibrary(static_cast<HMODULE>(mHandle));
 #endif
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
         dlclose(mHandle);
 #else
 #error "Unsupported platform for DynamicLib"
@@ -185,7 +185,7 @@ void* DynamicLib::GetProc(const std::string& procName, std::string* error) const
     if (proc == nullptr && error != nullptr) {
         *error = "Windows Error: " + std::to_string(GetLastError());
     }
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
     proc = reinterpret_cast<void*>(dlsym(mHandle, procName.c_str()));
 
     if (proc == nullptr && error != nullptr) {

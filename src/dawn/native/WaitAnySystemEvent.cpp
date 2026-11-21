@@ -32,7 +32,7 @@
 #elif DAWN_PLATFORM_IS(FUCHSIA)
 #include <poll.h>
 #include <unistd.h>
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 #include <sys/poll.h>
 #include <unistd.h>
 #endif
@@ -65,7 +65,7 @@ bool WaitAnySystemEvent(Span<std::pair<const SystemEventReceiver&, bool*>> event
 
     *events[completedIndex].second = true;
     return true;
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
     absl::InlinedVector<pollfd, 4 /* avoid heap allocation for small waits */> pollfds;
     pollfds.reserve(events.size());
     for (auto [systemEvent, _] : events) {

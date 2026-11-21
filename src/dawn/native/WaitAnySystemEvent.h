@@ -57,7 +57,7 @@ T ToMillisecondsGeneric(Nanoseconds timeout) {
 
 #if DAWN_PLATFORM_IS(WINDOWS)
 #define ToMilliseconds ToMillisecondsGeneric<DWORD, INFINITE>
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 #define ToMilliseconds ToMillisecondsGeneric<int, -1>
 #endif
 

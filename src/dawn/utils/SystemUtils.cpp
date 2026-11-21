@@ -31,7 +31,7 @@
 
 #if DAWN_PLATFORM_IS(WINDOWS)
 #include "src/utils/windows_with_undefs.h"
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 #include <unistd.h>
 #else
 #error "Unsupported platform."
@@ -43,7 +43,7 @@ namespace dawn::utils {
 void USleep(unsigned int usecs) {
     Sleep(static_cast<DWORD>(usecs / 1000));
 }
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 void USleep(unsigned int usecs) {
     usleep(usecs);
 }

@@ -36,7 +36,7 @@
 #include "src/utils/windows_with_undefs.h"
 
 #include <vector>
-#elif DAWN_PLATFORM_IS(LINUX)
+#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
 #include <dlfcn.h>
 #include <limits.h>
 #include <unistd.h>
@@ -86,7 +86,7 @@ std::pair<std::string, bool> GetEnvironmentVar(const char* variableName) {
 bool SetEnvironmentVar(const char* variableName, const char* value) {
     return SetEnvironmentVariableA(variableName, value) == TRUE;
 }
-#elif DAWN_PLATFORM_IS(POSIX)
+#elif DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 const char* GetPathSeparator() {
     return "/";
 }
@@ -149,6 +149,11 @@ std::optional<std::string> GetExecutablePath() {
     // UNIMPLEMENTED
     return {};
 }
+#elif DAWN_PLATFORM_IS(MIKROS)
+std::optional<std::string> GetExecutablePath() {
+    // Mikros has no /proc and no other way to ask for the path of the running program.
+    return {};
+}
 #elif DAWN_PLATFORM_IS(EMSCRIPTEN)
 std::optional<std::string> GetExecutablePath() {
     return {};
@@ -169,7 +174,8 @@ std::optional<std::string> GetExecutableDirectory() {
     return exePath->substr(0, lastPathSepLoc + 1);
 }
 
-#if DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MACOS) || DAWN_PLATFORM_IS(IOS)
+#if DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MACOS) || DAWN_PLATFORM_IS(IOS) || \
+    DAWN_PLATFORM_IS(MIKROS)
 std::optional<std::string> GetModulePath() {
     static int placeholderSymbol = 0;
     Dl_info dlInfo;
