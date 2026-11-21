@@ -261,7 +261,13 @@ option(TINT_BUILD_FUZZERS "Build fuzzers" OFF)
 option(TINT_BUILD_FUZZER_VULKAN_SUPPORT "Build fuzzing Vulkan drivers" OFF)
 option(TINT_BUILD_BENCHMARKS "Build Tint benchmarks" OFF)
 option(TINT_BUILD_TESTS "Build tests" ON)
-option(TINT_BUILD_AS_OTHER_OS "Override OS detection to force building of *_other.cc files" OFF)
+# Mikros is none of the operating systems that Tint knows, and has neither /proc nor fork.
+set(TINT_BUILD_AS_OTHER_OS_DEFAULT OFF)
+if (CMAKE_SYSTEM_NAME STREQUAL "Mikros")
+    set(TINT_BUILD_AS_OTHER_OS_DEFAULT ON)
+endif()
+option(TINT_BUILD_AS_OTHER_OS "Override OS detection to force building of *_other.cc files"
+       ${TINT_BUILD_AS_OTHER_OS_DEFAULT})
 option(TINT_BUILD_MESA "Build Mesa" OFF)
 
 if (TINT_BUILD_MESA AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
