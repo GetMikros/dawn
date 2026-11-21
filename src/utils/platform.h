@@ -39,6 +39,7 @@
 //  - WINDOWS
 //    - WIN32
 //    - WINUWP
+//  - MIKROS
 //  - POSIX
 //    - LINUX
 //      - ANDROID
@@ -94,6 +95,10 @@
 #define DAWN_PLATFORM_IS_EMSCRIPTEN 1
 #define DAWN_PLATFORM_IS_POSIX 1
 #include <emscripten/emscripten.h>
+
+#elif defined(__mikros__)
+// Mikros is neither POSIX nor Linux: code that needs a facility of its C library names MIKROS.
+#define DAWN_PLATFORM_IS_MIKROS 1
 
 #else
 #error "Unsupported platform."
@@ -233,6 +238,10 @@ static_assert(sizeof(sizeof(char)) == 4, "Expect sizeof(size_t) == 4");
 #endif
 #if !defined(DAWN_PLATFORM_IS_MACOS)
 #define DAWN_PLATFORM_IS_MACOS 0
+#endif
+
+#if !defined(DAWN_PLATFORM_IS_MIKROS)
+#define DAWN_PLATFORM_IS_MIKROS 0
 #endif
 
 #if !defined(DAWN_PLATFORM_IS_FUCHSIA)
