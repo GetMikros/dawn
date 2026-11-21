@@ -69,6 +69,8 @@ constexpr char kVulkanLibName[] = "vulkan-1.dll";
 constexpr char kVulkanLibName[] = "libvulkan.dylib";
 #elif DAWN_PLATFORM_IS(FUCHSIA)
 constexpr char kVulkanLibName[] = "libvulkan.so";
+#elif DAWN_PLATFORM_IS(MIKROS)
+constexpr char kVulkanLibName[] = "libvulkan.dlib";
 #else
 #error "Unimplemented Vulkan backend platform"
 #endif
