@@ -1595,6 +1595,12 @@ bool PhysicalDevice::CheckSemaphoreSupport(DeviceExt deviceExt,
         return false;
     }
 
+#if DAWN_PLATFORM_IS(MIKROS)
+    // No external semaphore service is built on Mikros, so no handle type can be imported or
+    // exported, whatever the driver offers.
+    static_cast<void>(handleType);
+    return false;
+#else
     constexpr VkFlags kRequiredSemaphoreFlags = VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT_KHR |
                                                 VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT_KHR;
 
@@ -1611,6 +1617,7 @@ bool PhysicalDevice::CheckSemaphoreSupport(DeviceExt deviceExt,
         mVkPhysicalDevice, &semaphoreInfo, &semaphoreProperties);
 
     return IsSubset(kRequiredSemaphoreFlags, semaphoreProperties.externalSemaphoreFeatures);
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 }
 
 std::optional<uint32_t> PhysicalDevice::GetDefaultComputeSubgroupSize() const {
