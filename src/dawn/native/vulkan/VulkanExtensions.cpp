@@ -131,6 +131,7 @@ static constexpr std::array<DeviceExtInfo, kDeviceExtCount> sDeviceExtInfos{{
     {DeviceExt::DescriptorIndexing, "VK_EXT_descriptor_indexing"},
     {DeviceExt::CreateRenderPass2, "VK_KHR_create_renderpass2"},
     {DeviceExt::DepthStencilResolve, "VK_KHR_depth_stencil_resolve"},
+    {DeviceExt::TimelineSemaphore, "VK_KHR_timeline_semaphore"},
 
     // Promoted in 1.3
     {DeviceExt::ShaderIntegerDotProduct, "VK_KHR_shader_integer_dot_product"},
@@ -228,6 +229,7 @@ DeviceExtSet EnsureDependencies(const DeviceExtSet& advertisedExts,
             case DeviceExt::ShaderFloatControls:
             case DeviceExt::DescriptorIndexing:
             case DeviceExt::CreateRenderPass2:
+            case DeviceExt::TimelineSemaphore:
             case DeviceExt::ExternalMemoryFD:
             case DeviceExt::ExternalMemoryZirconHandle:
             case DeviceExt::ExternalMemoryHost:

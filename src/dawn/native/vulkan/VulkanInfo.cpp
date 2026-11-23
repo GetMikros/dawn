@@ -37,6 +37,7 @@
 #include "src/dawn/native/vulkan/UtilsVulkan.h"
 #include "src/dawn/native/vulkan/VulkanError.h"
 #include "src/utils/compiler.h"
+#include "src/utils/platform.h"
 
 namespace dawn::native::vulkan {
 
@@ -229,6 +230,13 @@ ResultOrError<VulkanDeviceInfo> GatherDeviceInfo(const PhysicalDevice& device) {
         for (const VkExtensionProperties& extension : extensionsProperties) {
             auto it = knownExts.find(extension.extensionName);
             if (it != knownExts.end()) {
+#if !DAWN_PLATFORM_IS(MIKROS)
+                // Only the shared fences of Mikros are timeline semaphores, so on the other
+                // platforms the extension is not asked for.
+                if (it->second == DeviceExt::TimelineSemaphore) {
+                    continue;
+                }
+#endif
                 info.extensions.set(it->second, true);
             }
         }
@@ -265,6 +273,11 @@ ResultOrError<VulkanDeviceInfo> GatherDeviceInfo(const PhysicalDevice& device) {
                       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES);
     featuresChain.Add(&info.extendedDynamicStateFeatures,
                       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_FEATURES_EXT);
+
+    if (info.extensions[DeviceExt::TimelineSemaphore]) {
+        featuresChain.Add(&info.timelineSemaphoreFeatures,
+                          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_TIMELINE_SEMAPHORE_FEATURES);
+    }
 
     if (info.extensions[DeviceExt::ShaderFloat16Int8]) {
         featuresChain.Add(&info.shaderFloat16Int8Features,

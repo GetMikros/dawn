@@ -75,6 +75,7 @@ struct VulkanDeviceKnobs {
     VkPhysicalDeviceVulkanMemoryModelFeatures vulkanMemoryModelFeatures;
     VkPhysicalDeviceCooperativeMatrixFeaturesKHR cooperativeMatrixFeatures;
     VkPhysicalDeviceDescriptorIndexingFeatures descriptorIndexingFeatures;
+    VkPhysicalDeviceTimelineSemaphoreFeatures timelineSemaphoreFeatures;
     VkPhysicalDevicePipelineRobustnessFeatures pipelineRobustnessFeatures;
     VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT
         rasterizationOrderAttachmentAccessFeatures;

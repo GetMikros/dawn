@@ -535,6 +535,14 @@ ResultOrError<VulkanDeviceKnobs> Device::CreateDevice(VkPhysicalDevice vkPhysica
         featuresChain.Add(&usedKnobs.shaderSubgroupUniformControlFlowFeatures);
     }
 
+    if (mDeviceInfo.HasExt(DeviceExt::TimelineSemaphore)) {
+        DAWN_ASSERT(usedKnobs.HasExt(DeviceExt::TimelineSemaphore));
+
+        // The shared fences of Mikros are timeline semaphores.
+        usedKnobs.timelineSemaphoreFeatures = mDeviceInfo.timelineSemaphoreFeatures;
+        featuresChain.Add(&usedKnobs.timelineSemaphoreFeatures);
+    }
+
     if (mDeviceInfo.HasExt(DeviceExt::ZeroInitializeWorkgroupMemory)) {
         DAWN_ASSERT(usedKnobs.HasExt(DeviceExt::ZeroInitializeWorkgroupMemory));
 
