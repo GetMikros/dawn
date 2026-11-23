@@ -905,6 +905,10 @@ MaybeError Device::ImportExternalImage(const ExternalImageDescriptorVk* descript
     // Check services support this combination of handle type / image info
     DAWN_INVALID_IF(!mExternalSemaphoreService->Supported(),
                     "External semaphore usage not supported");
+    // The semaphores that are given and taken are binary: there is no value for a timeline.
+    DAWN_INVALID_IF(mExternalSemaphoreService->IsTimeline(),
+                    "Wrapping a VkImage needs binary semaphores, and the semaphores of this device "
+                    "are timelines. Use shared texture memory.");
 
     DAWN_INVALID_IF(
         !mExternalMemoryService->SupportsImportMemory(
@@ -945,6 +949,10 @@ bool Device::SignalAndExportExternalTexture(
     ExternalVkImageTexture* externalTexture = static_cast<ExternalVkImageTexture*>(texture);
     return !ConsumedError([&]() -> MaybeError {
         DAWN_TRY(ValidateObject(texture));
+        // The semaphore that is given is binary: there is no value for a timeline.
+        DAWN_INVALID_IF(mExternalSemaphoreService->IsTimeline(),
+                        "Exporting a VkImage needs binary semaphores, and the semaphores of this "
+                        "device are timelines. Use shared texture memory.");
 
         ExternalSemaphoreHandle semaphoreHandle;
         VkImageLayout releasedOldLayout;
