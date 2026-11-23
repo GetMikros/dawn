@@ -56,7 +56,13 @@ class ServiceImplementationFD : public ServiceImplementation {
           mHandleType(handleType),
           mSupported(CheckSupport(device->GetDeviceInfo(),
                                   ToBackend(device->GetPhysicalDevice())->GetVkPhysicalDevice(),
-                                  device->fn)) {}
+                                  device->fn)),
+          mTimeline(!mSupported &&
+                    CheckTimelineSupport(
+                        device->GetDeviceInfo(),
+                        ToBackend(device->GetPhysicalDevice())->GetVkPhysicalDevice(),
+                        device->fn,
+                        handleType)) {}
 
     ~ServiceImplementationFD() override = default;
 
@@ -85,17 +91,61 @@ class ServiceImplementationFD : public ServiceImplementation {
         return IsSubset(requiredFlags, semaphoreProperties.externalSemaphoreFeatures);
     }
 
+    // True if the device can export and import timeline semaphores with the handle type. Binary
+    // semaphores are what the service uses when the device can share them, and timelines are for
+    // the devices that can only share those, such as the one of Mikros.
+    static bool CheckTimelineSupport(const VulkanDeviceInfo& deviceInfo,
+                                     VkPhysicalDevice physicalDevice,
+                                     const VulkanFunctions& fn,
+                                     VkExternalSemaphoreHandleTypeFlagBits handleType) {
+        if (handleType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT_KHR ||
+            !deviceInfo.HasExt(DeviceExt::ExternalSemaphoreFD) ||
+            !deviceInfo.HasExt(DeviceExt::TimelineSemaphore) ||
+            !deviceInfo.timelineSemaphoreFeatures.timelineSemaphore) {
+            return false;
+        }
+
+        VkSemaphoreTypeCreateInfo typeInfo;
+        typeInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
+        typeInfo.pNext = nullptr;
+        typeInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+        typeInfo.initialValue = 0;
+
+        VkPhysicalDeviceExternalSemaphoreInfoKHR semaphoreInfo;
+        semaphoreInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO_KHR;
+        semaphoreInfo.pNext = &typeInfo;
+        semaphoreInfo.handleType = handleType;
+
+        VkExternalSemaphorePropertiesKHR semaphoreProperties;
+        semaphoreProperties.sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES_KHR;
+        semaphoreProperties.pNext = nullptr;
+
+        fn.GetPhysicalDeviceExternalSemaphoreProperties(physicalDevice, &semaphoreInfo,
+                                                        &semaphoreProperties);
+
+        VkFlags requiredFlags = VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT_KHR |
+                                VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT_KHR;
+
+        return IsSubset(requiredFlags, semaphoreProperties.externalSemaphoreFeatures);
+    }
+
     // True if the device reports it supports this feature
-    bool Supported() override { return mSupported; }
+    bool Supported() override { return mSupported || mTimeline; }
 
     // Given an external handle, import it into a VkSemaphore
     ResultOrError<VkSemaphore> ImportSemaphore(ExternalSemaphoreHandle handle) override {
         DAWN_INVALID_IF(handle < 0, "Importing a semaphore with an invalid handle.");
 
+        VkSemaphoreTypeCreateInfo typeInfo;
+        typeInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
+        typeInfo.pNext = nullptr;
+        typeInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+        typeInfo.initialValue = 0;
+
         VkSemaphore semaphore = VK_NULL_HANDLE;
         VkSemaphoreCreateInfo info;
         info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-        info.pNext = nullptr;
+        info.pNext = mTimeline ? &typeInfo : nullptr;
         info.flags = 0;
 
         DAWN_TRY(CheckVkSuccess(
@@ -117,7 +167,9 @@ class ServiceImplementationFD : public ServiceImplementation {
         // Opaque fds support both but we use temporary because it enables concurrent waiting.
         // Multiple waiters can wait on the same semaphore and all be unblocked because after
         // one waiter is woken, the state resets back to signaled for the next waiter to be woken.
-        importSemaphoreFdInfo.flags = VK_SEMAPHORE_IMPORT_TEMPORARY_BIT;
+        // A timeline semaphore has no temporary import: it keeps its payload, which is the
+        // counter of the timeline that the handle shares.
+        importSemaphoreFdInfo.flags = mTimeline ? 0 : VK_SEMAPHORE_IMPORT_TEMPORARY_BIT;
         importSemaphoreFdInfo.handleType = mHandleType;
         // vkImportSemaphoreFdKHR takes ownership, so make a dup of the handle.
         SystemHandle handleCopy = SystemHandle::Duplicate(handle);
@@ -143,9 +195,17 @@ class ServiceImplementationFD : public ServiceImplementation {
         exportSemaphoreInfo.pNext = nullptr;
         exportSemaphoreInfo.handleTypes = mHandleType;
 
+        // A timeline starts at 0 and its exported handle shares the counter.
+        VkSemaphoreTypeCreateInfo typeInfo;
+        typeInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
+        typeInfo.pNext = &exportSemaphoreInfo;
+        typeInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
+        typeInfo.initialValue = 0;
+
         VkSemaphoreCreateInfo semaphoreCreateInfo;
         semaphoreCreateInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-        semaphoreCreateInfo.pNext = &exportSemaphoreInfo;
+        semaphoreCreateInfo.pNext = mTimeline ? static_cast<const void*>(&typeInfo)
+                                              : static_cast<const void*>(&exportSemaphoreInfo);
         semaphoreCreateInfo.flags = 0;
 
         VkSemaphore signalSemaphore;
@@ -194,6 +254,8 @@ class ServiceImplementationFD : public ServiceImplementation {
   private:
     const VkExternalSemaphoreHandleTypeFlagBits mHandleType;
     bool mSupported = false;
+    // The semaphores are timelines instead of binary semaphores.
+    const bool mTimeline = false;
 };
 
 std::unique_ptr<ServiceImplementation> CreateFDService(
