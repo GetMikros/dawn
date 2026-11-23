@@ -780,7 +780,7 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
     Device* device,
     StringView label,
     const SharedTextureMemoryOpaqueFDDescriptor* descriptor) {
-#if DAWN_PLATFORM_IS(POSIX)
+#if DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
     VkDevice vkDevice = device->GetVkDevice();
 
     const VkExternalMemoryHandleTypeFlagBits handleType =
@@ -993,7 +993,7 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
     return sharedTextureMemory;
 #else
     DAWN_UNREACHABLE();
-#endif  // DAWN_PLATFORM_IS(POSIX)
+#endif  // DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
 }
 
 // static
@@ -1077,7 +1077,7 @@ MaybeError SharedTextureMemory::BeginAccessImpl(
     return {};
 }
 
-#if DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX)
+#if DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
 ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
     TextureBase* texture,
     ExecutionSerial lastUsageSerial,
@@ -1095,7 +1095,7 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
                     "Required feature (%s) for %s is missing.",
                     wgpu::FeatureName::SharedFenceVkSemaphoreZirconHandle,
                     wgpu::SharedFenceType::VkSemaphoreZirconHandle);
-#elif DAWN_PLATFORM_IS(LINUX)
+#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
     DAWN_INVALID_IF(!GetDevice()->HasFeature(Feature::SharedFenceSyncFD) &&
                         !GetDevice()->HasFeature(Feature::SharedFenceVkSemaphoreOpaqueFD),
                     "Required feature (%s or %s) for %s or %s is missing.",
@@ -1128,7 +1128,7 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
 
     DAWN_TRY_ASSIGN(fence,
                     SharedFence::Create(ToBackend(GetDevice()), "Internal VkSemaphore", &desc));
-#elif DAWN_PLATFORM_IS(LINUX)
+#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
     if (GetDevice()->HasFeature(Feature::SharedFenceSyncFD)) {
         SharedFenceSyncFDDescriptor desc;
         desc.handle = handle.Get();
@@ -1149,7 +1149,7 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
     return FenceAndSignalValue{std::move(fence), 1};
 }
 
-#else  // DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX)
+#else  // DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
 
 ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
     TextureBase* texture,
@@ -1158,7 +1158,7 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
     return DAWN_VALIDATION_ERROR("No shared fence features supported.");
 }
 
-#endif  // DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX)
+#endif  // DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
 
 MaybeError SharedTextureMemory::GetChainedProperties(
     UnpackedPtr<SharedTextureMemoryProperties>& properties) const {

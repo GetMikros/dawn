@@ -881,6 +881,13 @@ if (DAWN_ENABLE_VULKAN)
             "vulkan/external_memory/MemoryServiceImplementationOpaqueFD.cpp"
             "vulkan/external_semaphore/SemaphoreServiceImplementationFD.cpp"
         )
+    elseif (CMAKE_SYSTEM_NAME STREQUAL "Mikros")
+        list(APPEND private_headers
+            "vulkan/external_semaphore/SemaphoreServiceImplementationFD.h"
+        )
+        list(APPEND sources
+            "vulkan/external_semaphore/SemaphoreServiceImplementationFD.cpp"
+        )
     endif()
 endif()
 

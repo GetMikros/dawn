@@ -35,10 +35,10 @@
 #include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationZirconHandle.h"
 #endif  // DAWN_PLATFORM_IS(FUCHSIA)
 
-// Android, ChromeOS and Linux
-#if DAWN_PLATFORM_IS(LINUX)
+// Android, ChromeOS, Linux and Mikros
+#if DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
 #include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationFD.h"
-#endif  // DAWN_PLATFORM_IS(LINUX)
+#endif  // DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
 
 namespace dawn::native::vulkan::external_semaphore {
 // static
@@ -47,7 +47,7 @@ bool Service::CheckSupport(const VulkanDeviceInfo& deviceInfo,
                            const VulkanFunctions& fn) {
 #if DAWN_PLATFORM_IS(FUCHSIA)
     return CheckZirconHandleSupport(deviceInfo, physicalDevice, fn);
-#elif DAWN_PLATFORM_IS(LINUX)  // Android, ChromeOS and Linux
+#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)  // Android, ChromeOS, Linux, Mikros
     return CheckFDSupport(deviceInfo, physicalDevice, fn);
 #else
     return false;
@@ -58,7 +58,8 @@ Service::Service(Device* device, VkExternalSemaphoreHandleTypeFlagBits handleTyp
 #if DAWN_PLATFORM_IS(FUCHSIA)  // Fuchsia
     DAWN_ASSERT(handleType == VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_ZIRCON_EVENT_BIT_FUCHSIA);
     mServiceImpl = CreateZirconHandleService(device);
-#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(CHROMEOS)  // Android, ChromeOS and Linux
+#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(CHROMEOS) || \
+    DAWN_PLATFORM_IS(MIKROS)  // Android, ChromeOS, Linux and Mikros
     mServiceImpl = CreateFDService(device, handleType);
 #endif
 }

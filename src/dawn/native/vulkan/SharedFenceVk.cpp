@@ -99,7 +99,7 @@ MaybeError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& info)
     if (exportInfo != nullptr) {
         exportInfo->handle = mHandle.Get();
     }
-#elif DAWN_PLATFORM_IS(LINUX)
+#elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
     switch (mType) {
         case wgpu::SharedFenceType::SyncFD:
             DAWN_TRY(info.ValidateSubset<SharedFenceSyncFDExportInfo>());
