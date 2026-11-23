@@ -55,6 +55,9 @@ class Service {
     // True if the device reports it supports this feature
     bool Supported();
 
+    // True if the semaphores are timeline semaphores instead of binary semaphores.
+    bool IsTimeline() const;
+
     // Given an external handle, import it into a VkSemaphore
     ResultOrError<VkSemaphore> ImportSemaphore(ExternalSemaphoreHandle handle);
 

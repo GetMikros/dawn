@@ -74,6 +74,10 @@ bool Service::Supported() {
     return mServiceImpl->Supported();
 }
 
+bool Service::IsTimeline() const {
+    return mServiceImpl && mServiceImpl->IsTimeline();
+}
+
 void Service::CloseHandle(ExternalSemaphoreHandle handle) {
     DAWN_ASSERT(mServiceImpl);
     mServiceImpl->CloseHandle(handle);

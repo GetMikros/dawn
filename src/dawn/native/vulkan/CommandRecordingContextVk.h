@@ -27,6 +27,7 @@
 #ifndef SRC_DAWN_NATIVE_VULKAN_COMMANDRECORDINGCONTEXT_H_
 #define SRC_DAWN_NATIVE_VULKAN_COMMANDRECORDINGCONTEXT_H_
 
+#include <utility>
 #include <vector>
 
 #include "absl/container/flat_hash_set.h"
@@ -54,6 +55,10 @@ struct CommandRecordingContext {
     VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
     std::vector<VkSemaphore> waitSemaphores = {};
     std::vector<VkSemaphore> signalSemaphores = {};
+    // The value to wait for or to signal of each of those semaphores that is a timeline semaphore,
+    // which are the ones of the shared fences when the device shares them as timelines. A
+    // semaphore that is not here is a binary semaphore.
+    std::vector<std::pair<VkSemaphore, uint64_t>> timelineValues = {};
 
     // The internal buffers used in the workaround of texture-to-texture copies with compressed
     // formats.

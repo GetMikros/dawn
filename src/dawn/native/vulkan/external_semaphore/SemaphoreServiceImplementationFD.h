@@ -44,6 +44,13 @@ class ServiceImplementation;
 bool CheckFDSupport(const VulkanDeviceInfo& deviceInfo,
                     VkPhysicalDevice physicalDevice,
                     const VulkanFunctions& fn);
+
+// True if the device can export and import timeline semaphores with the handle type, which is what
+// the service makes when it cannot do that with binary semaphores.
+bool CheckFDTimelineSupport(const VulkanDeviceInfo& deviceInfo,
+                            VkPhysicalDevice physicalDevice,
+                            const VulkanFunctions& fn,
+                            VkExternalSemaphoreHandleTypeFlagBits handleType);
 std::unique_ptr<ServiceImplementation> CreateFDService(
     Device* device,
     VkExternalSemaphoreHandleTypeFlagBits handleType);

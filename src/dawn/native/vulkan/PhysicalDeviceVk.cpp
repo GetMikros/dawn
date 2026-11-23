@@ -49,6 +49,9 @@
 #include "src/dawn/native/vulkan/TextureVk.h"
 #include "src/dawn/native/vulkan/UtilsVulkan.h"
 #include "src/dawn/native/vulkan/VulkanError.h"
+#if DAWN_PLATFORM_IS(MIKROS)
+#include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationFD.h"
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 #include "src/utils/assert.h"
 #include "src/utils/compiler.h"
 #include "src/utils/numeric.h"
@@ -1595,12 +1598,6 @@ bool PhysicalDevice::CheckSemaphoreSupport(DeviceExt deviceExt,
         return false;
     }
 
-#if DAWN_PLATFORM_IS(MIKROS)
-    // No external semaphore service is built on Mikros, so no handle type can be imported or
-    // exported, whatever the driver offers.
-    static_cast<void>(handleType);
-    return false;
-#else
     constexpr VkFlags kRequiredSemaphoreFlags = VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT_KHR |
                                                 VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT_KHR;
 
@@ -1616,7 +1613,17 @@ bool PhysicalDevice::CheckSemaphoreSupport(DeviceExt deviceExt,
     mVulkanInstance->GetFunctions().GetPhysicalDeviceExternalSemaphoreProperties(
         mVkPhysicalDevice, &semaphoreInfo, &semaphoreProperties);
 
-    return IsSubset(kRequiredSemaphoreFlags, semaphoreProperties.externalSemaphoreFeatures);
+    if (IsSubset(kRequiredSemaphoreFlags, semaphoreProperties.externalSemaphoreFeatures)) {
+        return true;
+    }
+
+#if DAWN_PLATFORM_IS(MIKROS)
+    // The driver of Mikros cannot share binary semaphores. It shares timeline semaphores, which
+    // the shared fences are then.
+    return external_semaphore::CheckFDTimelineSupport(
+        mDeviceInfo, mVkPhysicalDevice, mVulkanInstance->GetFunctions(), handleType);
+#else
+    return false;
 #endif  // DAWN_PLATFORM_IS(MIKROS)
 }
 

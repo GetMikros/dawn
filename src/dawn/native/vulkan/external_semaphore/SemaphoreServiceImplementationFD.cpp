@@ -132,6 +132,8 @@ class ServiceImplementationFD : public ServiceImplementation {
     // True if the device reports it supports this feature
     bool Supported() override { return mSupported || mTimeline; }
 
+    bool IsTimeline() const override { return mTimeline; }
+
     // Given an external handle, import it into a VkSemaphore
     ResultOrError<VkSemaphore> ImportSemaphore(ExternalSemaphoreHandle handle) override {
         DAWN_INVALID_IF(handle < 0, "Importing a semaphore with an invalid handle.");
@@ -268,6 +270,14 @@ bool CheckFDSupport(const VulkanDeviceInfo& deviceInfo,
                     VkPhysicalDevice physicalDevice,
                     const VulkanFunctions& fn) {
     return ServiceImplementationFD::CheckSupport(deviceInfo, physicalDevice, fn);
+}
+
+bool CheckFDTimelineSupport(const VulkanDeviceInfo& deviceInfo,
+                            VkPhysicalDevice physicalDevice,
+                            const VulkanFunctions& fn,
+                            VkExternalSemaphoreHandleTypeFlagBits handleType) {
+    return ServiceImplementationFD::CheckTimelineSupport(deviceInfo, physicalDevice, fn,
+                                                         handleType);
 }
 
 }  // namespace dawn::native::vulkan::external_semaphore

@@ -46,6 +46,10 @@ class ServiceImplementation {
     // True if the device reports it supports this feature
     virtual bool Supported() = 0;
 
+    // True if the semaphores are timeline semaphores, whose values the submits that use them have
+    // to give, instead of binary semaphores.
+    virtual bool IsTimeline() const { return false; }
+
     // Given an external handle, import it into a VkSemaphore
     virtual ResultOrError<VkSemaphore> ImportSemaphore(ExternalSemaphoreHandle handle) = 0;
 

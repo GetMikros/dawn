@@ -1062,10 +1062,14 @@ MaybeError SharedTextureMemory::BeginAccessImpl(
     auto vkLayoutBeginState = descriptor.Get<SharedTextureMemoryVkImageLayoutBeginState>();
     DAWN_ASSERT(vkLayoutBeginState != nullptr);
 
-    for (auto [i, fence] : Enumerate(descriptor->fences)) {
-        // All fences are backed by binary semaphores.
-        DAWN_INVALID_IF(descriptor->signaledValues[i] != 1, "%s signaled value (%u) was not 1.",
-                        fence, descriptor->signaledValues[i]);
+    // Fences are backed by binary semaphores, which are signaled once, or by timeline semaphores,
+    // which are signaled to the value that the producer gives.
+    if (!ToBackend(GetDevice())->GetExternalSemaphoreService()->IsTimeline()) {
+        for (auto [i, fence] : Enumerate(descriptor->fences)) {
+            DAWN_INVALID_IF(descriptor->signaledValues[i] != 1,
+                            "%s signaled value (%u) was not 1.", fence,
+                            descriptor->signaledValues[i]);
+        }
     }
     static_cast<SharedTexture*>(texture)->SetPendingAcquire(
         static_cast<VkImageLayout>(vkLayoutBeginState->oldLayout),
@@ -1145,8 +1149,8 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
 #endif
     ToBackend(texture)->NotifySwapChainPresent();
 
-    // All semaphores are binary semaphores.
-    return FenceAndSignalValue{std::move(fence), 1};
+    return FenceAndSignalValue{std::move(fence),
+                               static_cast<SharedTexture*>(texture)->GetSignalValueOfEndAccess()};
 }
 
 #else  // DAWN_PLATFORM_IS(FUCHSIA) || DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)

@@ -222,6 +222,9 @@ class ImportedTextureBase : public Texture {
     MaybeError EndAccess(ExternalSemaphoreHandle* handle,
                          VkImageLayout* releasedOldLayout,
                          VkImageLayout* releasedNewLayout);
+    // The value that the semaphore that EndAccess gave is signaled to once the work of the texture
+    // is done: 1 for a binary semaphore.
+    uint64_t GetSignalValueOfEndAccess() const;
 
     MaybeError OnBeforeSubmit(CommandRecordingContext* context) override;
     MaybeError OnAfterSubmit() override;
@@ -262,6 +265,15 @@ class ImportedTextureBase : public Texture {
     ExternalSemaphoreHandle mExternalSemaphoreHandle = kNullExternalSemaphoreHandle;
     // The pending semaphore
     VkSemaphore mPendingSemaphore = VK_NULL_HANDLE;
+
+    // When the semaphores of the device are timelines, the texture has one timeline for its whole
+    // life, which every submit that uses the texture signals to a higher value, and which is
+    // exported once, as mExternalSemaphoreHandle, that every export duplicates.
+    VkSemaphore mTimelineSemaphore = VK_NULL_HANDLE;
+    // The value that the last submit that succeeded signaled, and the one that the submit in
+    // progress signals.
+    uint64_t mTimelineValue = 0;
+    uint64_t mPendingTimelineValue = 0;
 };
 
 // A texture created from an VkImage that references an external memory object.

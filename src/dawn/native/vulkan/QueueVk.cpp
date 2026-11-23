@@ -339,6 +339,36 @@ MaybeError Queue::SubmitPendingCommandsImpl() {
         checked_cast<uint32_t>(mRecordingContext.signalSemaphores.size());
     submitInfo.pSignalSemaphores = AsVkArray(mRecordingContext.signalSemaphores.data());
 
+    // The timeline semaphores of the shared fences are waited for and signaled with their values.
+    std::vector<uint64_t> waitValues;
+    std::vector<uint64_t> signalValues;
+    VkTimelineSemaphoreSubmitInfo timelineInfo;
+    if (!mRecordingContext.timelineValues.empty()) {
+        auto valueOf = [&](VkSemaphore semaphore) -> uint64_t {
+            for (const auto& [timeline, value] : mRecordingContext.timelineValues) {
+                if (timeline == semaphore) {
+                    return value;
+                }
+            }
+            // The value of a binary semaphore is ignored.
+            return 0;
+        };
+        for (VkSemaphore semaphore : mRecordingContext.waitSemaphores) {
+            waitValues.push_back(valueOf(semaphore));
+        }
+        for (VkSemaphore semaphore : mRecordingContext.signalSemaphores) {
+            signalValues.push_back(valueOf(semaphore));
+        }
+
+        timelineInfo.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO;
+        timelineInfo.pNext = nullptr;
+        timelineInfo.waitSemaphoreValueCount = static_cast<uint32_t>(waitValues.size());
+        timelineInfo.pWaitSemaphoreValues = waitValues.data();
+        timelineInfo.signalSemaphoreValueCount = static_cast<uint32_t>(signalValues.size());
+        timelineInfo.pSignalSemaphoreValues = signalValues.data();
+        submitInfo.pNext = &timelineInfo;
+    }
+
     VkFence fence = VK_NULL_HANDLE;
     DAWN_TRY_ASSIGN(fence, GetUnusedFence());
 
