@@ -1867,6 +1867,14 @@ MaybeError ImportedTextureBase::OnBeforeSubmit(CommandRecordingContext* context)
         if (mTimelineSemaphore == VK_NULL_HANDLE) {
             DAWN_TRY_ASSIGN(mTimelineSemaphore, semaphoreService->CreateExportableSemaphore());
         }
+        // The timeline is exported once, whatever it is signaled to, and before the submit, as
+        // an export that fails after a submit has succeeded would leave the other textures of
+        // the submit with values that were not advanced. A timeline needs no signal to be
+        // exported.
+        if (mExternalSemaphoreHandle == kNullExternalSemaphoreHandle) {
+            DAWN_TRY_ASSIGN(mExternalSemaphoreHandle,
+                            semaphoreService->ExportSemaphore(mTimelineSemaphore));
+        }
         mPendingTimelineValue = mTimelineValue + 1;
         context->signalSemaphores.push_back(mTimelineSemaphore);
         context->timelineValues.emplace_back(mTimelineSemaphore, mPendingTimelineValue);
@@ -1883,13 +1891,8 @@ MaybeError ImportedTextureBase::OnAfterSubmit() {
     Device* device = ToBackend(GetDevice());
 
     if (device->GetExternalSemaphoreService()->IsTimeline()) {
+        // The submit succeeded, so the value that it signaled counts.
         mTimelineValue = mPendingTimelineValue;
-        // The timeline is exported once, whatever it is signaled to.
-        if (mExternalSemaphoreHandle == kNullExternalSemaphoreHandle) {
-            DAWN_TRY_ASSIGN(mExternalSemaphoreHandle,
-                            device->GetExternalSemaphoreService()->ExportSemaphore(
-                                mTimelineSemaphore));
-        }
         return {};
     }
 

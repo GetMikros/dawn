@@ -271,7 +271,8 @@ class ImportedTextureBase : public Texture {
     // exported once, as mExternalSemaphoreHandle, that every export duplicates.
     VkSemaphore mTimelineSemaphore = VK_NULL_HANDLE;
     // The value that the last submit that succeeded signaled, and the one that the submit in
-    // progress signals.
+    // progress signals. They are written by the submit and read by EndAccess, as
+    // mExternalSemaphoreHandle is.
     uint64_t mTimelineValue = 0;
     uint64_t mPendingTimelineValue = 0;
 };

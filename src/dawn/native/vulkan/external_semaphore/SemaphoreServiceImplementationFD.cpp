@@ -98,6 +98,14 @@ class ServiceImplementationFD : public ServiceImplementation {
                                      VkPhysicalDevice physicalDevice,
                                      const VulkanFunctions& fn,
                                      VkExternalSemaphoreHandleTypeFlagBits handleType) {
+#if !DAWN_PLATFORM_IS(MIKROS)
+        // Only the devices of Mikros share timeline semaphores.
+        static_cast<void>(deviceInfo);
+        static_cast<void>(physicalDevice);
+        static_cast<void>(fn);
+        static_cast<void>(handleType);
+        return false;
+#else
         if (handleType != VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT_KHR ||
             !deviceInfo.HasExt(DeviceExt::ExternalSemaphoreFD) ||
             !deviceInfo.HasExt(DeviceExt::TimelineSemaphore) ||
@@ -127,6 +135,7 @@ class ServiceImplementationFD : public ServiceImplementation {
                                 VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT_KHR;
 
         return IsSubset(requiredFlags, semaphoreProperties.externalSemaphoreFeatures);
+#endif  // !DAWN_PLATFORM_IS(MIKROS)
     }
 
     // True if the device reports it supports this feature
