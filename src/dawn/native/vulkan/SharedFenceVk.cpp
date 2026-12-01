@@ -77,6 +77,26 @@ ResultOrError<Ref<SharedFence>> SharedFence::Create(
     return fence;
 }
 
+// static
+ResultOrError<Ref<SharedFence>> SharedFence::Create(
+    Device* device,
+    StringView label,
+    const SharedFenceVkSemaphoreMikrosHandleDescriptor* descriptor) {
+#if DAWN_PLATFORM_IS(MIKROS)
+    DAWN_INVALID_IF(descriptor->handle == 0, "Kernel handle (%u) was invalid.", descriptor->handle);
+    // The fence owns a duplicate, as it does for a file descriptor, and the caller keeps its handle.
+    MikrosHandle handle = MikrosHandle::Duplicate(descriptor->handle);
+    DAWN_INVALID_IF(!handle.IsValid(), "Kernel handle (%u) could not be duplicated.",
+                    descriptor->handle);
+    auto fence = AcquireRef(new SharedFence(device, label, SystemHandle()));
+    fence->mMikrosHandle = std::move(handle);
+    fence->mType = wgpu::SharedFenceType::VkSemaphoreMikrosHandle;
+    return fence;
+#else
+    return DAWN_VALIDATION_ERROR("Kernel handles of Mikros are only supported on Mikros.");
+#endif  // DAWN_PLATFORM_IS(MIKROS)
+}
+
 SharedFence::SharedFence(Device* device, StringView label, SystemHandle handle)
     : SharedFenceBase(device, label), mHandle(std::move(handle)) {}
 
@@ -84,10 +104,25 @@ void SharedFence::DestroyImpl(DestroyReason reason) {
     if (mHandle.IsValid()) {
         mHandle.Close();
     }
+#if DAWN_PLATFORM_IS(MIKROS)
+    mMikrosHandle.Close();
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 }
 
 const SystemHandle& SharedFence::GetHandle() const {
     return mHandle;
+}
+
+wgpu::SharedFenceType SharedFence::GetSharedFenceType() const {
+    return mType;
+}
+
+uint32_t SharedFence::GetMikrosHandle() const {
+#if DAWN_PLATFORM_IS(MIKROS)
+    return mMikrosHandle.Get();
+#else
+    return 0;
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 }
 
 MaybeError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& info) const {
@@ -119,6 +154,18 @@ MaybeError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& info)
                 }
             }
             break;
+#if DAWN_PLATFORM_IS(MIKROS)
+        case wgpu::SharedFenceType::VkSemaphoreMikrosHandle:
+            DAWN_TRY(info.ValidateSubset<SharedFenceVkSemaphoreMikrosHandleExportInfo>());
+            {
+                auto* exportInfo = info.Get<SharedFenceVkSemaphoreMikrosHandleExportInfo>();
+                if (exportInfo != nullptr) {
+                    // The handle stays the fence's: the caller duplicates it to keep it longer.
+                    exportInfo->handle = mMikrosHandle.Get();
+                }
+            }
+            break;
+#endif  // DAWN_PLATFORM_IS(MIKROS)
         default:
             DAWN_UNREACHABLE();
     }

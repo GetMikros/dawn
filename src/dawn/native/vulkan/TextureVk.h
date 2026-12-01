@@ -233,6 +233,13 @@ class ImportedTextureBase : public Texture {
     using Texture::Texture;
     ~ImportedTextureBase() override;
 
+    // The service of the semaphores of the texture's fences: the one of the device, unless the
+    // texture was imported with raw handles of Mikros, which have a service of their own. It is a
+    // pointer that SetSemaphoreService sets once, as the destructor needs it and cannot call a
+    // virtual function to get it.
+    external_semaphore::Service* GetSemaphoreService() const;
+    void SetSemaphoreService(external_semaphore::Service* service);
+
     void DestroyImpl(DestroyReason reason) override;
 
     // Eagerly transition the texture for export.
@@ -263,6 +270,8 @@ class ImportedTextureBase : public Texture {
     // If the texture was ever used, represents a semaphore signaled once operations on the texture
     // are done so that the receiver of the export can synchronize properly.
     ExternalSemaphoreHandle mExternalSemaphoreHandle = kNullExternalSemaphoreHandle;
+    // The service that made mExternalSemaphoreHandle and that closes it; null for the device's.
+    external_semaphore::Service* mSemaphoreService = nullptr;
     // The pending semaphore
     VkSemaphore mPendingSemaphore = VK_NULL_HANDLE;
 

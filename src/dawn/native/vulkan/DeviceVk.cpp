@@ -61,6 +61,7 @@
 #include "src/dawn/native/vulkan/SamplerVk.h"
 #include "src/dawn/native/vulkan/ShaderModuleVk.h"
 #include "src/dawn/native/vulkan/SharedFenceVk.h"
+#include "src/dawn/native/vulkan/MikrosExternalTypes.h"
 #include "src/dawn/native/vulkan/SharedTextureMemoryVk.h"
 #include "src/dawn/native/vulkan/SwapChainVk.h"
 #include "src/dawn/native/vulkan/TexelBufferViewVk.h"
@@ -189,6 +190,14 @@ MaybeError Device::Initialize(const UnpackedPtr<DeviceDescriptor>& descriptor) {
 #endif
     }
 
+    // The shared fences that are raw kernel handles of Mikros have a service of their own, so that
+    // the shared textures that are imported with raw handles and those that are imported with file
+    // descriptors can both be used on one device.
+    if (HasFeature(Feature::SharedFenceVkSemaphoreMikrosHandle)) {
+        mMikrosSemaphoreService = std::make_unique<external_semaphore::Service>(
+            this, kExternalSemaphoreHandleTypeTimelineMikros);
+    }
+
     SetLabelImpl();
 
     ToBackend(GetPhysicalDevice())->GetVulkanInstance()->StartListeningForDeviceMessages(this);
@@ -308,7 +317,8 @@ ResultOrError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMemoryImp
     DAWN_TRY_ASSIGN(type,
                     (unpacked.ValidateBranches<Branch<SharedTextureMemoryDmaBufDescriptor>,
                                                Branch<SharedTextureMemoryAHardwareBufferDescriptor>,
-                                               Branch<SharedTextureMemoryOpaqueFDDescriptor>>()));
+                                               Branch<SharedTextureMemoryOpaqueFDDescriptor>,
+                                               Branch<SharedTextureMemoryMikrosHandleDescriptor>>()));
 
     switch (type) {
         case wgpu::SType::SharedTextureMemoryDmaBufDescriptor:
@@ -328,6 +338,11 @@ ResultOrError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMemoryImp
                             wgpu::FeatureName::SharedTextureMemoryOpaqueFD);
             return SharedTextureMemory::Create(
                 this, descriptor->label, unpacked.Get<SharedTextureMemoryOpaqueFDDescriptor>());
+        case wgpu::SType::SharedTextureMemoryMikrosHandleDescriptor:
+            DAWN_INVALID_IF(!HasFeature(Feature::SharedTextureMemoryMikrosHandle),
+                            "%s is not enabled.", wgpu::FeatureName::SharedTextureMemoryMikrosHandle);
+            return SharedTextureMemory::Create(
+                this, descriptor->label, unpacked.Get<SharedTextureMemoryMikrosHandleDescriptor>());
         default:
             DAWN_UNREACHABLE();
     }
@@ -342,7 +357,8 @@ ResultOrError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
     DAWN_TRY_ASSIGN(
         type, (unpacked.ValidateBranches<Branch<SharedFenceVkSemaphoreZirconHandleDescriptor>,
                                          Branch<SharedFenceSyncFDDescriptor>,
-                                         Branch<SharedFenceVkSemaphoreOpaqueFDDescriptor>>()));
+                                         Branch<SharedFenceVkSemaphoreOpaqueFDDescriptor>,
+                                         Branch<SharedFenceVkSemaphoreMikrosHandleDescriptor>>()));
 
     switch (type) {
         case wgpu::SType::SharedFenceVkSemaphoreZirconHandleDescriptor:
@@ -363,6 +379,13 @@ ResultOrError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
                             wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD);
             return SharedFence::Create(this, descriptor->label,
                                        unpacked.Get<SharedFenceVkSemaphoreOpaqueFDDescriptor>());
+        case wgpu::SType::SharedFenceVkSemaphoreMikrosHandleDescriptor:
+            DAWN_INVALID_IF(!HasFeature(Feature::SharedFenceVkSemaphoreMikrosHandle),
+                            "%s is not enabled.",
+                            wgpu::FeatureName::SharedFenceVkSemaphoreMikrosHandle);
+            return SharedFence::Create(
+                this, descriptor->label,
+                unpacked.Get<SharedFenceVkSemaphoreMikrosHandleDescriptor>());
         default:
             DAWN_UNREACHABLE();
     }
@@ -433,6 +456,17 @@ MutexProtected<ResourceMemoryAllocator>& Device::GetResourceMemoryAllocator() co
 }
 
 external_semaphore::Service* Device::GetExternalSemaphoreService() const {
+    return mExternalSemaphoreService.get();
+}
+
+external_semaphore::Service* Device::GetMikrosSemaphoreService() const {
+    return mMikrosSemaphoreService.get();
+}
+
+external_semaphore::Service* Device::GetExternalSemaphoreService(wgpu::SharedFenceType type) const {
+    if (type == wgpu::SharedFenceType::VkSemaphoreMikrosHandle) {
+        return mMikrosSemaphoreService.get();
+    }
     return mExternalSemaphoreService.get();
 }
 

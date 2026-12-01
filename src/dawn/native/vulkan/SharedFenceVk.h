@@ -31,6 +31,7 @@
 #include "src/dawn/common/SystemHandle.h"
 #include "src/dawn/native/Error.h"
 #include "src/dawn/native/SharedFence.h"
+#include "src/dawn/native/vulkan/MikrosHandle.h"
 #include "src/utils/platform.h"
 
 namespace dawn::native::vulkan {
@@ -53,7 +54,18 @@ class SharedFence final : public SharedFenceBase {
         StringView label,
         const SharedFenceVkSemaphoreZirconHandleDescriptor* descriptor);
 
+    // A fence that is a kernel timeline of Mikros, shared as a raw handle. It is only made on Mikros.
+    static ResultOrError<Ref<SharedFence>> Create(
+        Device* device,
+        StringView label,
+        const SharedFenceVkSemaphoreMikrosHandleDescriptor* descriptor);
+
     const SystemHandle& GetHandle() const;
+    wgpu::SharedFenceType GetSharedFenceType() const;
+
+    // The handle of a fence of the type VkSemaphoreMikrosHandle, which the fence owns, and 0 for
+    // the other types.
+    uint32_t GetMikrosHandle() const;
 
   private:
     SharedFence(Device* device, StringView label, SystemHandle handle);
@@ -63,6 +75,9 @@ class SharedFence final : public SharedFenceBase {
 
     wgpu::SharedFenceType mType{};
     SystemHandle mHandle;
+#if DAWN_PLATFORM_IS(MIKROS)
+    MikrosHandle mMikrosHandle;
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 };
 
 }  // namespace dawn::native::vulkan

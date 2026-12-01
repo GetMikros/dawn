@@ -40,6 +40,8 @@
 #include "src/dawn/native/Instance.h"
 #include "src/dawn/native/vulkan/DeviceVk.h"
 #include "src/dawn/native/vulkan/FencedDeleter.h"
+#include "src/dawn/native/vulkan/MikrosExternalTypes.h"
+#include "src/dawn/native/vulkan/MikrosHandle.h"
 #include "src/dawn/native/vulkan/PhysicalDeviceVk.h"
 #include "src/dawn/native/vulkan/ResourceMemoryAllocatorVk.h"
 #include "src/dawn/native/vulkan/SharedFenceVk.h"
@@ -776,18 +778,15 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
 }
 
 // static
-ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
+ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::CreateForImportedMemory(
     Device* device,
     StringView label,
-    const SharedTextureMemoryOpaqueFDDescriptor* descriptor) {
-#if DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
+    const VkImageCreateInfo* createInfo,
+    VkExternalMemoryHandleTypeFlagBits handleType,
+    const char* handleTypeName,
+    const char* importName) {
     VkDevice vkDevice = device->GetVkDevice();
 
-    const VkExternalMemoryHandleTypeFlagBits handleType =
-        VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-
-    const VkImageCreateInfo* createInfo =
-        static_cast<const VkImageCreateInfo*>(descriptor->vkImageCreateInfo);
     DAWN_INVALID_IF(
         createInfo->sType != VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         "descriptor->vkImageCreateInfo.sType was not VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO.");
@@ -810,8 +809,8 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
                         reinterpret_cast<const VkExternalMemoryImageCreateInfo*>(current);
                     DAWN_INVALID_IF((externalMemoryImageCreateInfo->handleTypes & handleType) == 0,
                                     "VkExternalMemoryImageCreateInfo::handleTypes (chained on "
-                                    "descriptor->vkImageCreateInfo) did not have "
-                                    "VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT.");
+                                    "descriptor->vkImageCreateInfo) did not have %s.",
+                                    handleTypeName);
                     break;
                 default:
                     return DAWN_VALIDATION_ERROR(
@@ -910,7 +909,7 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
         }
     }
 
-    // Validate that an OpaqueFD import with this createInfo is valid.
+    // Validate that an import of this kind of handle with this createInfo is valid.
     {
         VkPhysicalDeviceImageFormatInfo2 imageFormatInfo;
         imageFormatInfo.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2_KHR;
@@ -926,11 +925,11 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
             imageFormatListInfoCopy = *imageFormatListInfo;
             DAWN_TRY_CONTEXT(CheckExternalImageFormatSupport(device, properties, &imageFormatInfo,
                                                              handleType, &imageFormatListInfoCopy),
-                             "checking import support for opaque fd import");
+                             "checking import support for %s import", importName);
         } else {
             DAWN_TRY_CONTEXT(
                 CheckExternalImageFormatSupport(device, properties, &imageFormatInfo, handleType),
-                "checking import support for opaque fd import");
+                "checking import support for %s import", importName);
         }
     }
 
@@ -943,57 +942,150 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
             AcquireRef(new RefCountedVkHandle<VkImage>(device, vkImage));
     }
 
-    // Import the memoryFD as VkDeviceMemory and bind to the VkImage.
-    {
-        VkMemoryRequirements requirements;
-        device->fn.GetImageMemoryRequirements(device->GetVkDevice(),
-                                              sharedTextureMemory->mVkImage->Get(), &requirements);
-        DAWN_INVALID_IF(requirements.size > descriptor->allocationSize,
-                        "Required texture memory size (%u) is larger than the memory fd "
-                        "allocation size (%u).",
-                        requirements.size, descriptor->allocationSize);
+    return sharedTextureMemory;
+}
 
-        SystemHandle memoryFD = SystemHandle::Duplicate(descriptor->memoryFD);
+// Imports the memory that `importInfo` (the structure of the handle type, to chain on the
+// allocation) names as the memory of the VkImage, and binds it. `onImported` is called when the
+// memory has taken the handle, which is when its owner has to let go of it.
+MaybeError SharedTextureMemory::ImportAndBindMemory(Device* device,
+                                                    uint64_t allocationSize,
+                                                    uint32_t memoryTypeIndex,
+                                                    bool dedicatedAllocation,
+                                                    VkBaseOutStructure* importInfo,
+                                                    const char* memoryName,
+                                                    absl::FunctionRef<void()> onImported) {
+    VkDevice vkDevice = device->GetVkDevice();
 
-        VkMemoryDedicatedAllocateInfo dedicatedAllocateInfo{};
-        dedicatedAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO;
-        dedicatedAllocateInfo.image = sharedTextureMemory->mVkImage->Get();
+    VkMemoryRequirements requirements;
+    device->fn.GetImageMemoryRequirements(vkDevice, mVkImage->Get(), &requirements);
+    DAWN_INVALID_IF(requirements.size > allocationSize,
+                    "Required texture memory size (%u) is larger than the %s allocation size "
+                    "(%u).",
+                    requirements.size, memoryName, allocationSize);
 
-        VkImportMemoryFdInfoKHR importMemoryFdInfo{};
-        importMemoryFdInfo.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR;
-        importMemoryFdInfo.handleType = handleType;
-        importMemoryFdInfo.fd = memoryFD.Get();
+    VkMemoryDedicatedAllocateInfo dedicatedAllocateInfo{};
+    dedicatedAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO;
+    dedicatedAllocateInfo.image = mVkImage->Get();
 
-        VkMemoryAllocateInfo memoryAllocateInfo = {};
-        memoryAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-        memoryAllocateInfo.allocationSize = descriptor->allocationSize;
-        memoryAllocateInfo.memoryTypeIndex = descriptor->memoryTypeIndex;
+    VkMemoryAllocateInfo memoryAllocateInfo = {};
+    memoryAllocateInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    memoryAllocateInfo.allocationSize = allocationSize;
+    memoryAllocateInfo.memoryTypeIndex = memoryTypeIndex;
 
-        // Import as VkDeviceMemory
-        VkDeviceMemory vkDeviceMemory;
-        if (descriptor->dedicatedAllocation) {
-            DAWN_TRY_ASSIGN(vkDeviceMemory,
-                            AllocateDeviceMemory(device, &memoryAllocateInfo, &importMemoryFdInfo,
-                                                 &dedicatedAllocateInfo));
-        } else {
-            DAWN_TRY_ASSIGN(vkDeviceMemory,
-                            AllocateDeviceMemory(device, &memoryAllocateInfo, &importMemoryFdInfo));
-        }
-
-        memoryFD.Detach();  // Ownership transfered to the VkDeviceMemory.
-        sharedTextureMemory->mVkDeviceMemory =
-            AcquireRef(new RefCountedVkHandle<VkDeviceMemory>(device, vkDeviceMemory));
-
-        // Bind the VkImage to the memory.
-        DAWN_TRY(CheckVkSuccess(
-            device->fn.BindImageMemory(vkDevice, sharedTextureMemory->mVkImage->Get(),
-                                       sharedTextureMemory->mVkDeviceMemory->Get(), 0),
-            "vkBindImageMemory"));
+    // Import as VkDeviceMemory
+    VkDeviceMemory vkDeviceMemory;
+    if (dedicatedAllocation) {
+        DAWN_TRY_ASSIGN(vkDeviceMemory, AllocateDeviceMemory(device, &memoryAllocateInfo,
+                                                             importInfo, &dedicatedAllocateInfo));
+    } else {
+        DAWN_TRY_ASSIGN(vkDeviceMemory,
+                        AllocateDeviceMemory(device, &memoryAllocateInfo, importInfo));
     }
+
+    onImported();  // Ownership transfered to the VkDeviceMemory.
+    mVkDeviceMemory = AcquireRef(new RefCountedVkHandle<VkDeviceMemory>(device, vkDeviceMemory));
+
+    // Bind the VkImage to the memory.
+    DAWN_TRY(CheckVkSuccess(
+        device->fn.BindImageMemory(vkDevice, mVkImage->Get(), mVkDeviceMemory->Get(), 0),
+        "vkBindImageMemory"));
+    return {};
+}
+
+// static
+ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
+    Device* device,
+    StringView label,
+    const SharedTextureMemoryOpaqueFDDescriptor* descriptor) {
+#if DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
+    const VkImageCreateInfo* createInfo =
+        static_cast<const VkImageCreateInfo*>(descriptor->vkImageCreateInfo);
+    DAWN_INVALID_IF(
+        createInfo->sType != VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        "descriptor->vkImageCreateInfo.sType was not VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO.");
+
+    const VkExternalMemoryHandleTypeFlagBits handleType =
+        VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+
+    Ref<SharedTextureMemory> sharedTextureMemory;
+    DAWN_TRY_ASSIGN(sharedTextureMemory,
+                    CreateForImportedMemory(device, label, createInfo, handleType,
+                                            "VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT", "opaque fd"));
+
+    // Import the memoryFD as VkDeviceMemory and bind to the VkImage.
+    SystemHandle memoryFD = SystemHandle::Duplicate(descriptor->memoryFD);
+
+    VkImportMemoryFdInfoKHR importMemoryFdInfo{};
+    importMemoryFdInfo.sType = VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR;
+    importMemoryFdInfo.handleType = handleType;
+    importMemoryFdInfo.fd = memoryFD.Get();
+
+    DAWN_TRY(sharedTextureMemory->ImportAndBindMemory(
+        device, descriptor->allocationSize, descriptor->memoryTypeIndex,
+        descriptor->dedicatedAllocation, reinterpret_cast<VkBaseOutStructure*>(&importMemoryFdInfo),
+        "memory fd", [&] { memoryFD.Detach(); }));
     return sharedTextureMemory;
 #else
     DAWN_UNREACHABLE();
 #endif  // DAWN_PLATFORM_IS(POSIX) || DAWN_PLATFORM_IS(MIKROS)
+}
+
+// static
+ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
+    Device* device,
+    StringView label,
+    const SharedTextureMemoryMikrosHandleDescriptor* descriptor) {
+#if DAWN_PLATFORM_IS(MIKROS)
+    // Only memory objects are supported. A token needs the driver to keep the memory out of the
+    // reach of other uses, which no user of this descriptor needs yet.
+    DAWN_INVALID_IF(descriptor->handleType != wgpu::SharedTextureMemoryMikrosHandleType::MemoryObject,
+                    "Handle type (%s) is not supported: only %s is.", descriptor->handleType,
+                    wgpu::SharedTextureMemoryMikrosHandleType::MemoryObject);
+    DAWN_INVALID_IF(descriptor->memoryHandle == 0, "Memory handle (%u) was invalid.",
+                    descriptor->memoryHandle);
+    // The textures of the memory are fenced by raw handles of timelines, which the other feature
+    // is for, so a device that has only this one cannot use them.
+    DAWN_INVALID_IF(!device->HasFeature(Feature::SharedFenceVkSemaphoreMikrosHandle),
+                    "%s is required to import memory with a Mikros handle.",
+                    wgpu::FeatureName::SharedFenceVkSemaphoreMikrosHandle);
+
+    const VkImageCreateInfo* createInfo =
+        static_cast<const VkImageCreateInfo*>(descriptor->vkImageCreateInfo);
+    DAWN_INVALID_IF(
+        createInfo->sType != VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        "descriptor->vkImageCreateInfo.sType was not VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO.");
+
+    const VkExternalMemoryHandleTypeFlagBits handleType =
+        kExternalMemoryHandleTypeMemoryObjectMikros;
+
+    Ref<SharedTextureMemory> sharedTextureMemory;
+    DAWN_TRY_ASSIGN(sharedTextureMemory,
+                    CreateForImportedMemory(device, label, createInfo, handleType,
+                                            "VK_EXTERNAL_MEMORY_HANDLE_TYPE_MEMORY_OBJECT_BIT_MIKROS",
+                                            "memory object handle"));
+    sharedTextureMemory->mImportedWithMikrosHandle = true;
+
+    // A successful import takes the handle that it is given, so it is given a duplicate, as the
+    // import of a file descriptor does, and the caller keeps its own handle.
+    MikrosHandle memoryHandle = MikrosHandle::Duplicate(descriptor->memoryHandle);
+    DAWN_INVALID_IF(!memoryHandle.IsValid(), "Memory handle (%u) could not be duplicated.",
+                    descriptor->memoryHandle);
+
+    ImportMemoryHandleInfoMikros importMemoryHandleInfo{};
+    importMemoryHandleInfo.sType = kStructureTypeImportMemoryHandleInfoMikros;
+    importMemoryHandleInfo.handleType = handleType;
+    importMemoryHandleInfo.handle = memoryHandle.Get();
+
+    DAWN_TRY(sharedTextureMemory->ImportAndBindMemory(
+        device, descriptor->allocationSize, descriptor->memoryTypeIndex,
+        descriptor->dedicatedAllocation,
+        reinterpret_cast<VkBaseOutStructure*>(&importMemoryHandleInfo), "memory object handle",
+        [&] { memoryHandle.Detach(); }));
+    return sharedTextureMemory;
+#else
+    return DAWN_VALIDATION_ERROR("Kernel handles of Mikros are only supported on Mikros.");
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 }
 
 // static
@@ -1030,6 +1122,10 @@ uint32_t SharedTextureMemory::GetQueueFamilyIndex() const {
     return mQueueFamilyIndex;
 }
 
+bool SharedTextureMemory::IsImportedWithMikrosHandle() const {
+    return mImportedWithMikrosHandle;
+}
+
 void SharedTextureMemory::DestroyImpl(DestroyReason reason) {
     mVkImage = nullptr;
     mVkDeviceMemory = nullptr;
@@ -1063,9 +1159,13 @@ MaybeError SharedTextureMemory::BeginAccessImpl(
     DAWN_ASSERT(vkLayoutBeginState != nullptr);
 
     // Fences are backed by binary semaphores, which are signaled once, or by timeline semaphores,
-    // which are signaled to the value that the producer gives.
-    if (!ToBackend(GetDevice())->GetExternalSemaphoreService()->IsTimeline()) {
-        for (auto [i, fence] : Enumerate(descriptor->fences)) {
+    // which are signaled to the value that the producer gives. Each fence has the kind that its
+    // type says.
+    for (auto [i, fence] : Enumerate(descriptor->fences)) {
+        external_semaphore::Service* service =
+            ToBackend(GetDevice())->GetExternalSemaphoreService(ToBackend(fence)->GetSharedFenceType());
+        DAWN_INVALID_IF(service == nullptr, "%s cannot be used on this device.", fence);
+        if (!service->IsTimeline()) {
             DAWN_INVALID_IF(descriptor->signaledValues[i] != 1,
                             "%s signaled value (%u) was not 1.", fence,
                             descriptor->signaledValues[i]);
@@ -1100,15 +1200,27 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
                     wgpu::FeatureName::SharedFenceVkSemaphoreZirconHandle,
                     wgpu::SharedFenceType::VkSemaphoreZirconHandle);
 #elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
-    DAWN_INVALID_IF(!GetDevice()->HasFeature(Feature::SharedFenceSyncFD) &&
-                        !GetDevice()->HasFeature(Feature::SharedFenceVkSemaphoreOpaqueFD),
-                    "Required feature (%s or %s) for %s or %s is missing.",
-                    wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD,
-                    wgpu::FeatureName::SharedFenceSyncFD,
-                    wgpu::SharedFenceType::VkSemaphoreOpaqueFD, wgpu::SharedFenceType::SyncFD);
+    if (mImportedWithMikrosHandle) {
+        // Memory that was imported with a raw handle has its fences as raw handles.
+        DAWN_INVALID_IF(!GetDevice()->HasFeature(Feature::SharedFenceVkSemaphoreMikrosHandle),
+                        "Required feature (%s) for %s is missing.",
+                        wgpu::FeatureName::SharedFenceVkSemaphoreMikrosHandle,
+                        wgpu::SharedFenceType::VkSemaphoreMikrosHandle);
+    } else {
+        DAWN_INVALID_IF(!GetDevice()->HasFeature(Feature::SharedFenceSyncFD) &&
+                            !GetDevice()->HasFeature(Feature::SharedFenceVkSemaphoreOpaqueFD),
+                        "Required feature (%s or %s) for %s or %s is missing.",
+                        wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD,
+                        wgpu::FeatureName::SharedFenceSyncFD,
+                        wgpu::SharedFenceType::VkSemaphoreOpaqueFD,
+                        wgpu::SharedFenceType::SyncFD);
+    }
 #endif
 
     SystemHandle handle;
+#if DAWN_PLATFORM_IS(MIKROS)
+    MikrosHandle mikrosHandle;
+#endif  // DAWN_PLATFORM_IS(MIKROS)
     {
         ExternalSemaphoreHandle semaphoreHandle;
         VkImageLayout releasedOldLayout;
@@ -1119,7 +1231,15 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
         // TODO(dawn:1745): Consider using one event per submit that is tracked by the
         // CommandRecordingContext so that we don't need to create one handle per texture,
         // and so we don't need to acquire it here to close it.
+#if DAWN_PLATFORM_IS(MIKROS)
+        if (mImportedWithMikrosHandle) {
+            mikrosHandle = MikrosHandle::Acquire(static_cast<uint32_t>(semaphoreHandle));
+        } else {
+            handle = SystemHandle::Acquire(semaphoreHandle);
+        }
+#else
         handle = SystemHandle::Acquire(semaphoreHandle);
+#endif  // DAWN_PLATFORM_IS(MIKROS)
         vkLayoutEndState->oldLayout = releasedOldLayout;
         vkLayoutEndState->newLayout = releasedNewLayout;
     }
@@ -1133,6 +1253,15 @@ ResultOrError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
     DAWN_TRY_ASSIGN(fence,
                     SharedFence::Create(ToBackend(GetDevice()), "Internal VkSemaphore", &desc));
 #elif DAWN_PLATFORM_IS(LINUX) || DAWN_PLATFORM_IS(MIKROS)
+#if DAWN_PLATFORM_IS(MIKROS)
+    if (mImportedWithMikrosHandle) {
+        SharedFenceVkSemaphoreMikrosHandleDescriptor desc;
+        desc.handle = mikrosHandle.Get();
+
+        DAWN_TRY_ASSIGN(fence,
+                        SharedFence::Create(ToBackend(GetDevice()), "Internal VkSemaphore", &desc));
+    } else
+#endif  // DAWN_PLATFORM_IS(MIKROS)
     if (GetDevice()->HasFeature(Feature::SharedFenceSyncFD)) {
         SharedFenceSyncFDDescriptor desc;
         desc.handle = handle.Get();

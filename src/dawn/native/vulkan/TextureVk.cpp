@@ -1631,11 +1631,20 @@ ImportedTextureBase::~ImportedTextureBase() {
     // keep relying on them for synchronization) so only destroy it in the destructor instead of
     // DestroyImpl.
     if (mExternalSemaphoreHandle != kNullExternalSemaphoreHandle) {
-        ToBackend(GetDevice())
-            ->GetExternalSemaphoreService()
-            ->CloseHandle(mExternalSemaphoreHandle);
+        GetSemaphoreService()->CloseHandle(mExternalSemaphoreHandle);
         mExternalSemaphoreHandle = kNullExternalSemaphoreHandle;
     }
+}
+
+external_semaphore::Service* ImportedTextureBase::GetSemaphoreService() const {
+    if (mSemaphoreService != nullptr) {
+        return mSemaphoreService;
+    }
+    return ToBackend(GetDevice())->GetExternalSemaphoreService();
+}
+
+void ImportedTextureBase::SetSemaphoreService(external_semaphore::Service* service) {
+    mSemaphoreService = service;
 }
 
 void ImportedTextureBase::DestroyImpl(DestroyReason reason) {
@@ -1830,7 +1839,7 @@ MaybeError ImportedTextureBase::EndAccess(ExternalSemaphoreHandle* handle,
     // Write out the layouts and signal semaphore
     *releasedOldLayout = currentLayout;
     *releasedNewLayout = targetLayout;
-    auto semaphoreService = ToBackend(GetDevice())->GetExternalSemaphoreService();
+    auto semaphoreService = GetSemaphoreService();
     if (semaphoreService->IsTimeline()) {
         // The texture keeps the handle of its timeline for the next exports.
         *handle = semaphoreService->DuplicateHandle(mExternalSemaphoreHandle);
@@ -1842,7 +1851,7 @@ MaybeError ImportedTextureBase::EndAccess(ExternalSemaphoreHandle* handle,
 }
 
 uint64_t ImportedTextureBase::GetSignalValueOfEndAccess() const {
-    if (ToBackend(GetDevice())->GetExternalSemaphoreService()->IsTimeline()) {
+    if (GetSemaphoreService()->IsTimeline()) {
         return mTimelineValue;
     }
     // All semaphores are binary semaphores.
@@ -1860,7 +1869,7 @@ MaybeError ImportedTextureBase::OnBeforeSubmit(CommandRecordingContext* context)
     // anything fails during the submit we still keep the previously signaled exportable semaphore.
     // Note that VUID-VkSemaphoreGetFdInfoKHR-handleType-01135 requires that only signaled
     // semaphores be exported, so the export must be done in OnAfterSubmit.
-    auto semaphoreService = ToBackend(GetDevice())->GetExternalSemaphoreService();
+    auto semaphoreService = GetSemaphoreService();
     if (semaphoreService->IsTimeline()) {
         // The one timeline of the texture is signaled to the next value, which only counts once
         // the submit succeeded.
@@ -1890,7 +1899,7 @@ MaybeError ImportedTextureBase::OnBeforeSubmit(CommandRecordingContext* context)
 MaybeError ImportedTextureBase::OnAfterSubmit() {
     Device* device = ToBackend(GetDevice());
 
-    if (device->GetExternalSemaphoreService()->IsTimeline()) {
+    if (GetSemaphoreService()->IsTimeline()) {
         // The submit succeeded, so the value that it signaled counts.
         mTimelineValue = mPendingTimelineValue;
         return {};
@@ -1898,14 +1907,14 @@ MaybeError ImportedTextureBase::OnAfterSubmit() {
 
     // The submit succeeded, we can replace the previous external semaphore with the pending one.
     if (mExternalSemaphoreHandle != kNullExternalSemaphoreHandle) {
-        device->GetExternalSemaphoreService()->CloseHandle(mExternalSemaphoreHandle);
+        GetSemaphoreService()->CloseHandle(mExternalSemaphoreHandle);
         // Set the handle to null after it's been closed so that we don't accidentally attempt to
         // use or close it again if the ExportSemaphore() below fails.
         mExternalSemaphoreHandle = kNullExternalSemaphoreHandle;
     }
 
     DAWN_TRY_ASSIGN(mExternalSemaphoreHandle,
-                    device->GetExternalSemaphoreService()->ExportSemaphore(mPendingSemaphore));
+                    GetSemaphoreService()->ExportSemaphore(mPendingSemaphore));
     ToBackend(GetDevice())->GetFencedDeleter()->DeleteWhenUnused(mPendingSemaphore);
     mPendingSemaphore = VK_NULL_HANDLE;
 
@@ -2070,6 +2079,13 @@ ResultOrError<Ref<SharedTexture>> SharedTexture::Create(
     Ref<SharedTexture> texture =
         AcquireRef(new SharedTexture(ToBackend(memory->GetDevice()), textureDescriptor));
     texture->Initialize(memory);
+    if (memory->IsImportedWithMikrosHandle()) {
+        // The fences of the texture are raw handles of Mikros, which the device has a service for.
+        external_semaphore::Service* service =
+            ToBackend(memory->GetDevice())->GetMikrosSemaphoreService();
+        DAWN_INVALID_IF(service == nullptr, "The device has no semaphore service for Mikros handles.");
+        texture->SetSemaphoreService(service);
+    }
     return texture;
 }
 
@@ -2110,15 +2126,29 @@ MaybeError SharedTexture::OnBeforeSubmit(CommandRecordingContext* context) {
     SharedTextureMemoryBase::PendingFenceList fences;
     contents->AcquirePendingFences(&fences);
 
-    const bool timeline = device->GetExternalSemaphoreService()->IsTimeline();
     for (const auto& fence : fences) {
+        // Each fence is imported by the service of its type: a fence that is a raw handle of Mikros
+        // is a timeline, whichever way the texture was imported.
+        SharedFence* sharedFence = ToBackend(fence.object).Get();
+        external_semaphore::Service* service =
+            device->GetExternalSemaphoreService(sharedFence->GetSharedFenceType());
+        const bool timeline = service->IsTimeline();
         // Binary semaphores are signaled once, as timelines are to a value of the producer.
         DAWN_ASSERT(timeline || fence.signaledValue == 1u);
-        ExternalSemaphoreHandle semaphoreHandle = ToBackend(fence.object)->GetHandle().Get();
+        ExternalSemaphoreHandle semaphoreHandle = {};
+        if (sharedFence->GetSharedFenceType() == wgpu::SharedFenceType::VkSemaphoreMikrosHandle) {
+#if DAWN_PLATFORM_IS(MIKROS)
+            // The fence checked that the handle fits when it was made.
+            semaphoreHandle = static_cast<ExternalSemaphoreHandle>(sharedFence->GetMikrosHandle());
+#else
+            DAWN_UNREACHABLE();
+#endif
+        } else {
+            semaphoreHandle = sharedFence->GetHandle().Get();
+        }
 
         VkSemaphore semaphore;
-        DAWN_TRY_ASSIGN(semaphore,
-                        device->GetExternalSemaphoreService()->ImportSemaphore(semaphoreHandle));
+        DAWN_TRY_ASSIGN(semaphore, service->ImportSemaphore(semaphoreHandle));
         context->waitSemaphores.push_back(semaphore);
         if (timeline) {
             context->timelineValues.emplace_back(semaphore, fence.signaledValue);

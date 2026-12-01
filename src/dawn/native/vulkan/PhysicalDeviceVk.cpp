@@ -52,6 +52,7 @@
 #if DAWN_PLATFORM_IS(MIKROS)
 #include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationFD.h"
 #endif  // DAWN_PLATFORM_IS(MIKROS)
+#include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationMikros.h"
 #include "src/utils/assert.h"
 #include "src/utils/compiler.h"
 #include "src/utils/numeric.h"
@@ -595,6 +596,12 @@ void PhysicalDevice::InitializeSupportedFeaturesImpl() {
     if (mDeviceInfo.HasExt(DeviceExt::ExternalMemoryFD)) {
         EnableFeature(Feature::SharedTextureMemoryOpaqueFD);
     }
+    // The driver of Mikros imports memory objects of the kernel by their handles.
+#if DAWN_PLATFORM_IS(MIKROS)
+    if (mDeviceInfo.HasExt(DeviceExt::ExternalMemoryMikrosHandle)) {
+        EnableFeature(Feature::SharedTextureMemoryMikrosHandle);
+    }
+#endif
 
     if (mDeviceInfo.HasExt(DeviceExt::PhysicalDeviceDrm)) {
         EnableFeature(Feature::AdapterPropertiesDrm);
@@ -658,6 +665,11 @@ void PhysicalDevice::InitializeSupportedFeaturesImpl() {
     if (CheckSemaphoreSupport(DeviceExt::ExternalSemaphoreFD,
                               VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT_KHR)) {
         EnableFeature(Feature::SharedFenceVkSemaphoreOpaqueFD);
+    }
+    // Kernel timelines of Mikros, shared as raw handles.
+    if (external_semaphore::CheckMikrosHandleSupport(
+            mDeviceInfo, mVkPhysicalDevice, mVulkanInstance->GetFunctions())) {
+        EnableFeature(Feature::SharedFenceVkSemaphoreMikrosHandle);
     }
 
     if (mDeviceInfo.HasExt(DeviceExt::ImageDrmFormatModifier)) {
