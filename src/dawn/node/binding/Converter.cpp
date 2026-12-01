@@ -1815,6 +1815,7 @@ bool Converter::Convert(interop::GPUFeatureName& out, wgpu::FeatureName in) {
         case wgpu::FeatureName::SharedFenceDXGISharedHandle:
         case wgpu::FeatureName::SharedFenceMTLSharedEvent:
         case wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD:
+        case wgpu::FeatureName::SharedFenceVkSemaphoreMikrosHandle:
         case wgpu::FeatureName::SharedFenceSyncFD:
         case wgpu::FeatureName::SharedFenceEGLSync:
         case wgpu::FeatureName::SharedFenceVkSemaphoreZirconHandle:
@@ -1825,6 +1826,7 @@ bool Converter::Convert(interop::GPUFeatureName& out, wgpu::FeatureName in) {
         case wgpu::FeatureName::SharedTextureMemoryEGLImage:
         case wgpu::FeatureName::SharedTextureMemoryIOSurface:
         case wgpu::FeatureName::SharedTextureMemoryOpaqueFD:
+        case wgpu::FeatureName::SharedTextureMemoryMikrosHandle:
         case wgpu::FeatureName::SharedTextureMemoryVkDedicatedAllocation:
         case wgpu::FeatureName::SharedTextureMemoryZirconHandle:
         case wgpu::FeatureName::StaticSamplers:

@@ -243,6 +243,12 @@ static constexpr auto kFeatureInfo = std::to_array<FeatureEnumAndInfo>({
       "https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/"
       "shared_texture_memory.md",
       FeatureInfo::FeatureState::Stable}},
+    {Feature::SharedTextureMemoryMikrosHandle,
+     {"Support importing memory objects of the kernel of Mikros, as raw handles, as shared texture "
+      "memory.",
+      "https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/"
+      "shared_texture_memory.md",
+      FeatureInfo::FeatureState::Stable}},
     {Feature::SharedTextureMemoryZirconHandle,
      {"Support importing ZirconHandle as shared texture memory.",
       "https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/"
@@ -270,6 +276,11 @@ static constexpr auto kFeatureInfo = std::to_array<FeatureEnumAndInfo>({
       FeatureInfo::FeatureState::Stable}},
     {Feature::SharedFenceVkSemaphoreOpaqueFD,
      {"Support for importing and exporting VkSemaphoreOpaqueFD used for GPU synchronization.",
+      "https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/shared_fence.md",
+      FeatureInfo::FeatureState::Stable}},
+    {Feature::SharedFenceVkSemaphoreMikrosHandle,
+     {"Support for importing and exporting kernel timelines of Mikros, as raw handles, used for GPU "
+      "synchronization.",
       "https://dawn.googlesource.com/dawn/+/refs/heads/main/docs/dawn/features/shared_fence.md",
       FeatureInfo::FeatureState::Stable}},
     {Feature::SharedFenceSyncFD,

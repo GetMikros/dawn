@@ -56,6 +56,7 @@ bool IsFeatureSupported(WGPUFeatureName feature) {
         case WGPUFeatureName_SharedTextureMemoryAHardwareBuffer:
         case WGPUFeatureName_SharedTextureMemoryDmaBuf:
         case WGPUFeatureName_SharedTextureMemoryOpaqueFD:
+        case WGPUFeatureName_SharedTextureMemoryMikrosHandle:
         case WGPUFeatureName_SharedTextureMemoryZirconHandle:
         case WGPUFeatureName_SharedTextureMemoryDXGISharedHandle:
         case WGPUFeatureName_SharedTextureMemoryD3D11Texture2D:
@@ -63,6 +64,7 @@ bool IsFeatureSupported(WGPUFeatureName feature) {
         case WGPUFeatureName_SharedTextureMemoryIOSurface:
         case WGPUFeatureName_SharedTextureMemoryEGLImage:
         case WGPUFeatureName_SharedFenceVkSemaphoreOpaqueFD:
+        case WGPUFeatureName_SharedFenceVkSemaphoreMikrosHandle:
         case WGPUFeatureName_SharedFenceEGLSync:
         case WGPUFeatureName_SharedFenceSyncFD:
         case WGPUFeatureName_SharedFenceVkSemaphoreZirconHandle:

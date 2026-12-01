@@ -2202,6 +2202,28 @@
             {"name": "dedicated allocation", "type": "bool"}
         ]
     },
+    "shared texture memory mikros handle type": {
+        "category": "enum",
+        "tags": ["dawn", "native"],
+        "values": [
+            {"value": 1, "name": "memory object"},
+            {"value": 2, "name": "token"}
+        ]
+    },
+    "shared texture memory mikros handle descriptor": {
+        "category": "structure",
+        "chained": "in",
+        "chain roots": ["shared texture memory descriptor"],
+        "tags": ["dawn", "native"],
+        "members": [
+            {"name": "vk image create info", "type": "void const *"},
+            {"name": "memory handle", "type": "uint32_t"},
+            {"name": "handle type", "type": "shared texture memory mikros handle type"},
+            {"name": "memory type index", "type": "uint32_t"},
+            {"name": "allocation size", "type": "uint64_t"},
+            {"name": "dedicated allocation", "type": "bool"}
+        ]
+    },
     "shared texture memory zircon handle descriptor": {
         "category": "structure",
         "chained": "in",
@@ -2353,6 +2375,15 @@
             {"name": "handle", "type": "int"}
         ]
     },
+    "shared fence vk semaphore mikros handle descriptor": {
+        "category": "structure",
+        "chained": "in",
+        "chain roots": ["shared fence descriptor"],
+        "tags": ["dawn", "native"],
+        "members": [
+            {"name": "handle", "type": "uint32_t"}
+        ]
+    },
     "shared fence sync FD descriptor": {
         "category": "structure",
         "chained": "in",
@@ -2426,7 +2457,8 @@
             {"value": 3, "name": "vk semaphore zircon handle"},
             {"value": 4, "name": "DXGI shared handle"},
             {"value": 5, "name": "MTL shared event"},
-            {"value": 6, "name": "EGL sync"}
+            {"value": 6, "name": "EGL sync"},
+            {"value": 7, "name": "vk semaphore mikros handle"}
         ]
     },
     "shared fence export info": {
@@ -2444,6 +2476,15 @@
         "tags": ["dawn", "native"],
         "members": [
             {"name": "handle", "type": "int"}
+        ]
+    },
+    "shared fence vk semaphore mikros handle export info": {
+        "category": "structure",
+        "chained": "out",
+        "chain roots": ["shared fence export info"],
+        "tags": ["dawn", "native"],
+        "members": [
+            {"name": "handle", "type": "uint32_t"}
         ]
     },
     "shared fence sync FD export info": {
@@ -2597,7 +2638,9 @@
             {"value": 65, "name": "texture compression unaligned", "tags": ["dawn"]},
             {"value": 66, "name": "dawn allow undefined load store op", "tags": ["dawn", "native"]},
             {"value": 67, "name": "buffer map write extended usages", "tags": ["dawn"]},
-            {"value": 68, "name": "shared buffer memory host pointer", "tags": ["dawn", "native"]}
+            {"value": 68, "name": "shared buffer memory host pointer", "tags": ["dawn", "native"]},
+            {"value": 69, "name": "shared texture memory mikros handle", "tags": ["dawn", "native"]},
+            {"value": 70, "name": "shared fence vk semaphore mikros handle", "tags": ["dawn", "native"]}
         ]
     },
     "filter mode": {
@@ -4229,7 +4272,10 @@
             {"value": 81, "name": "adapter properties drm", "tags": ["dawn", "native"]},
             {"value": 82, "name": "render bundle encoder resource table", "tags": ["dawn"]},
             {"value": 83, "name": "dawn shader source SPIRV", "tags": ["dawn"]},
-            {"value": 84, "name": "shared buffer memory host pointer descriptor", "tags": ["dawn", "native"]}
+            {"value": 84, "name": "shared buffer memory host pointer descriptor", "tags": ["dawn", "native"]},
+            {"value": 85, "name": "shared texture memory mikros handle descriptor", "tags": ["dawn", "native"]},
+            {"value": 86, "name": "shared fence vk semaphore mikros handle descriptor", "tags": ["dawn", "native"]},
+            {"value": 87, "name": "shared fence vk semaphore mikros handle export info", "tags": ["dawn", "native"]}
         ]
     },
     "texture": {

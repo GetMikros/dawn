@@ -7,6 +7,7 @@ A variety of features may be used to import externally allocated shared texture 
 - `wgpu::FeatureName::SharedTextureMemoryAHardwareBuffer`
 - `wgpu::FeatureName::SharedTextureMemoryDmaBuf`
 - `wgpu::FeatureName::SharedTextureMemoryOpaqueFD`
+- `wgpu::FeatureName::SharedTextureMemoryMikrosHandle`
 - `wgpu::FeatureName::SharedTextureMemoryZirconHandle`
 - `wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle`
 - `wgpu::FeatureName::SharedTextureMemoryD3D11Texture2D`
