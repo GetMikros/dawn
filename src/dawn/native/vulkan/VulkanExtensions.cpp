@@ -168,6 +168,8 @@ static constexpr std::array<DeviceExtInfo, kDeviceExtCount> sDeviceExtInfos{{
     {DeviceExt::ExternalMemoryHost, "VK_EXT_external_memory_host"},
     {DeviceExt::ExternalSemaphoreFD, "VK_KHR_external_semaphore_fd"},
     {DeviceExt::ExternalSemaphoreZirconHandle, "VK_FUCHSIA_external_semaphore"},
+    {DeviceExt::ExternalMemoryMikrosHandle, "VK_MIKROS_external_memory_handle"},
+    {DeviceExt::ExternalSemaphoreMikrosHandle, "VK_MIKROS_external_semaphore_handle"},
     //
 }};
 
@@ -235,6 +237,8 @@ DeviceExtSet EnsureDependencies(const DeviceExtSet& advertisedExts,
             case DeviceExt::ExternalMemoryHost:
             case DeviceExt::ExternalSemaphoreFD:
             case DeviceExt::ExternalSemaphoreZirconHandle:
+            case DeviceExt::ExternalMemoryMikrosHandle:
+            case DeviceExt::ExternalSemaphoreMikrosHandle:
             case DeviceExt::QueueFamilyForeign:
             case DeviceExt::PhysicalDeviceDrm:
             case DeviceExt::ExtendedDynamicState:

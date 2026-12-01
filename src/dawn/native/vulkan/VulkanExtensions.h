@@ -127,6 +127,9 @@ enum class DeviceExt : uint32_t {
     ExternalMemoryHost,
     ExternalSemaphoreFD,
     ExternalSemaphoreZirconHandle,
+    // The extensions of Mikros that share kernel handles.
+    ExternalMemoryMikrosHandle,
+    ExternalSemaphoreMikrosHandle,
 
     EnumCount,
 };

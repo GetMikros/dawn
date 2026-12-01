@@ -950,6 +950,8 @@ source_set("sources") {
       "vulkan/DeviceVk.cpp",
       "vulkan/DeviceVk.h",
       "vulkan/ExternalHandle.h",
+      "vulkan/MikrosExternalTypes.h",
+      "vulkan/MikrosHandle.h",
       "vulkan/FencedDeleter.cpp",
       "vulkan/FencedDeleter.h",
       "vulkan/Forward.h",
@@ -1019,6 +1021,8 @@ source_set("sources") {
       "vulkan/external_semaphore/SemaphoreService.h",
       "vulkan/external_semaphore/SemaphoreServiceImplementation.cpp",
       "vulkan/external_semaphore/SemaphoreServiceImplementation.h",
+      "vulkan/external_semaphore/SemaphoreServiceImplementationMikros.cpp",
+      "vulkan/external_semaphore/SemaphoreServiceImplementationMikros.h",
     ]
 
     if (is_android || is_linux || is_chromeos) {

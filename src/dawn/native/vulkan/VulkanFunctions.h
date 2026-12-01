@@ -31,6 +31,7 @@
 #include "src/dawn/common/Compiler.h"
 #include "src/dawn/common/vulkan_platform.h"
 #include "src/dawn/native/Error.h"
+#include "src/dawn/native/vulkan/MikrosExternalTypes.h"
 
 namespace dawn {
 class DynamicLib;
@@ -390,6 +391,10 @@ struct VulkanFunctions {
     // VK_KHR_external_semaphore_fd
     VkFn<PFN_vkImportSemaphoreFdKHR> ImportSemaphoreFdKHR = nullptr;
     VkFn<PFN_vkGetSemaphoreFdKHR> GetSemaphoreFdKHR = nullptr;
+
+    // VK_MIKROS_external_semaphore_handle
+    VkFn<PFN_vkImportSemaphoreHandleMIKROS> ImportSemaphoreHandleMIKROS = nullptr;
+    VkFn<PFN_vkGetSemaphoreHandleMIKROS> GetSemaphoreHandleMIKROS = nullptr;
 
     // VK_KHR_swapchain
     VkFn<PFN_vkCreateSwapchainKHR> CreateSwapchainKHR = nullptr;

@@ -774,6 +774,8 @@ if (DAWN_ENABLE_VULKAN)
         "vulkan/DescriptorSetAllocator.h"
         "vulkan/DeviceVk.h"
         "vulkan/ExternalHandle.h"
+        "vulkan/MikrosExternalTypes.h"
+        "vulkan/MikrosHandle.h"
         "vulkan/FencedDeleter.h"
         "vulkan/Forward.h"
         "vulkan/FramebufferCache.h"
@@ -811,6 +813,7 @@ if (DAWN_ENABLE_VULKAN)
         "vulkan/external_memory/MemoryServiceImplementation.h"
         "vulkan/external_semaphore/SemaphoreService.h"
         "vulkan/external_semaphore/SemaphoreServiceImplementation.h"
+        "vulkan/external_semaphore/SemaphoreServiceImplementationMikros.h"
     )
     list(APPEND sources
         "vulkan/BackendVk.cpp"
@@ -854,6 +857,7 @@ if (DAWN_ENABLE_VULKAN)
         "vulkan/external_memory/MemoryServiceImplementation.cpp"
         "vulkan/external_semaphore/SemaphoreService.cpp"
         "vulkan/external_semaphore/SemaphoreServiceImplementation.cpp"
+        "vulkan/external_semaphore/SemaphoreServiceImplementationMikros.cpp"
     )
 
     list(APPEND conditional_public_depends

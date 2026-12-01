@@ -27,9 +27,11 @@
 
 #include "src/dawn/native/vulkan/external_semaphore/SemaphoreService.h"
 
+#include "src/dawn/native/vulkan/MikrosExternalTypes.h"
 #include "src/dawn/native/vulkan/VulkanFunctions.h"
 #include "src/dawn/native/vulkan/VulkanInfo.h"
 #include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementation.h"
+#include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationMikros.h"
 
 #if DAWN_PLATFORM_IS(FUCHSIA)
 #include "src/dawn/native/vulkan/external_semaphore/SemaphoreServiceImplementationZirconHandle.h"
@@ -55,6 +57,13 @@ bool Service::CheckSupport(const VulkanDeviceInfo& deviceInfo,
 }
 
 Service::Service(Device* device, VkExternalSemaphoreHandleTypeFlagBits handleType) {
+#if DAWN_PLATFORM_IS(MIKROS)
+    // The kernel timelines that Mikros shares as raw handles, not as file descriptors.
+    if (handleType == kExternalSemaphoreHandleTypeTimelineMikros) {
+        mServiceImpl = CreateMikrosHandleService(device);
+        return;
+    }
+#endif  // DAWN_PLATFORM_IS(MIKROS)
 #if DAWN_PLATFORM_IS(FUCHSIA)  // Fuchsia
     DAWN_ASSERT(handleType == VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_ZIRCON_EVENT_BIT_FUCHSIA);
     mServiceImpl = CreateZirconHandleService(device);

@@ -443,6 +443,11 @@ MaybeError VulkanFunctions::LoadDeviceProcs(VkInstance instance,
         GET_DEVICE_PROC(GetSemaphoreFdKHR);
     }
 
+    if (deviceInfo.HasExt(DeviceExt::ExternalSemaphoreMikrosHandle)) {
+        GET_DEVICE_PROC(ImportSemaphoreHandleMIKROS);
+        GET_DEVICE_PROC(GetSemaphoreHandleMIKROS);
+    }
+
     if (deviceInfo.HasExt(DeviceExt::Swapchain)) {
         GET_DEVICE_PROC(CreateSwapchainKHR);
         GET_DEVICE_PROC(DestroySwapchainKHR);
